@@ -1,3 +1,4 @@
+import json
 import os
 
 import requests
@@ -12,8 +13,7 @@ api_key = os.getenv("GEMINI_API_KEY")
 
 if not api_key:
     raise RuntimeError(
-        "GEMINI_API_KEY was not found. "
-        "Add it to the project's .env file."
+        "GEMINI_API_KEY was not found. Add it to the project's .env file."
     )
 
 client = genai.Client(api_key=api_key)
@@ -34,7 +34,7 @@ def get_current_weather(
         timeout=10,
     )
     response.raise_for_status()
-    
+
     data = response.json()
     return data["current"]
 
@@ -74,3 +74,25 @@ for step in interaction.steps:
     if step.type == "function_call":
         print(f"Function to call: {step.name}")
         print(f"Arguments: {step.arguments}")
+
+        if step.name != "get_current_weather":
+            raise RuntimeError(f"Unknown function requested: {step.name}")
+
+        weather_data = get_current_weather(**step.arguments)
+        print(f"Function result: {weather_data}")
+
+        final_interaction = client.interactions.create(
+            model=MODEL_NAME,
+            input=[
+                {
+                    "type": "function_result",
+                    "name": step.name,
+                    "call_id": step.id,
+                    "result": [{"type": "text", "text": json.dumps(weather_data)}],
+                }
+            ],
+            tools=[get_current_weather_declaration],
+            previous_interaction_id=interaction.id,
+        )
+
+        print(final_interaction.output_text)
