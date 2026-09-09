@@ -1,0 +1,87 @@
+"""
+Coding agent: Demonstrates a Gemini-driven agent loop with filesystem tools,
+workspace boundaries, protected paths, and human-approved edits.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+from google import genai
+from dotenv import load_dotenv
+
+MODEL_NAME = "gemini-3.1-flash-lite"
+MAX_AGENT_STEPS = 10
+
+PROTECTED_NAMES = {
+    ".git",
+    "credentials.json",
+    "secrets",
+}
+
+PROTECTED_SUFFIXES = {
+    ".pem",
+    ".key",
+}
+
+load_dotenv()
+
+api_key = os.getenv("GEMINI_API_KEY")
+
+if not api_key:
+    raise RuntimeError(
+        "GEMINI_API_KEY was not found. Add it to the project's .env file."
+    )
+
+client = genai.Client(api_key=api_key)
+
+SYSTEM_INSTRUCTION = """
+You are a coding agent working inside a user-selected project workspace.
+
+Use the available filesystem tools when you need to inspect or modify the project.
+Use paths relative to the workspace root.
+
+Inspect relevant files before proposing changes when their current contents matter.
+Do not assume a file was read, listed, or edited unless a tool result confirms it.
+
+Some paths may be unavailable because Python enforces workspace and protected-file
+policies. If a tool request is denied, respect the result and do not claim access.
+
+File edits require human approval. If an edit is rejected, respect the decision
+and do not claim that the modification occurred.
+
+When the user's request can be answered without using a tool, respond directly.
+"""
+
+
+def is_protected_path(path: Path) -> bool:
+    """Return True if any part of the path matches the protected-file policy."""
+
+    for part in path.parts:
+        normalized_part = part.lower()
+
+        if normalized_part in PROTECTED_NAMES:
+            return True
+        if normalized_part == ".env" or normalized_part.startswith(".env."):
+            return True
+        if Path(normalized_part).suffix in PROTECTED_SUFFIXES:
+            return True
+
+    return False
+
+
+def resolve_workspace_path(workspace_root: Path, requested_path: str) -> Path:
+    """Resolve a requested path and enforce workspace and protected-path rules."""
+
+    workspace_root = Path(__file__).resolve().parents[2]
+    candidate = (workspace_root / requested_path).resolve()
+
+    try:
+        relative_path = candidate.relative_to(workspace_root)
+    except ValueError as exc:
+        raise ValueError(f"Path is outside the workspace: {requested_path}") from exc
+
+    if is_protected_path(relative_path):
+        raise PermissionError(f"Access denied to protected path: {requested_path}")
+    return candidate
