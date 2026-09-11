@@ -111,3 +111,17 @@ def list_files(workspace_root: Path, path: str = ".") -> str:
         return f"Empty directory: {path}"
 
     return f"Contents of {path}:\n" + "\n".join(items)
+
+
+def read_file(workspace_root: Path, path: str) -> str:
+    """Read and return the contents of an allowed file inside the workspace."""
+
+    file_path = resolve_workspace_path(workspace_root, path)
+
+    if not file_path.exists():
+        return f"File not found: {path}"
+
+    if not file_path.is_file():
+        return f"Not a file: {path}"
+
+    return file_path.read_text(encoding="utf-8")
