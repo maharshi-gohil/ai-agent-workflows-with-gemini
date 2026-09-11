@@ -170,3 +170,102 @@ def edit_file(
     file_path.write_text(updated_content, encoding="utf-8")
 
     return f"Successfully edited: {path}"
+
+
+TOOLS = [
+    {
+        "type": "function",
+        "name": "list_files",
+        "description": "List allowed files and directories inside the workspace.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": (
+                        "Directory path relative to the workspace root. "
+                        "Use '.' for the workspace root."
+                    ),
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "name": "read_file",
+        "description": "Read the contents of an allowed file inside the workspace.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "File path relative to the workspace root.",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "edit_file",
+        "description": (
+            "Replace an exact piece of text in an existing allowed file. "
+            "The edit requires human approval before the file is modified."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "File path relative to the workspace root.",
+                },
+                "old_text": {
+                    "type": "string",
+                    "description": "Exact existing text to replace.",
+                },
+                "new_text": {
+                    "type": "string",
+                    "description": "Replacement text.",
+                },
+            },
+            "required": ["path", "old_text", "new_text"],
+        },
+    },
+]
+
+
+def execute_tool(
+    workspace_root: Path,
+    tool_name: str,
+    arguments: dict[str, str],
+) -> str:
+    """Execute a requested tool using the trusted workspace root."""
+
+    try:
+        if tool_name == "list_files":
+            return list_files(
+                workspace_root,
+                arguments.get("path", "."),
+            )
+
+        if tool_name == "read_file":
+            return read_file(
+                workspace_root,
+                arguments["path"],
+            )
+
+        if tool_name == "edit_file":
+            return edit_file(
+                workspace_root,
+                arguments["path"],
+                arguments["old_text"],
+                arguments["new_text"],
+            )
+
+        return f"Unknown tool: {tool_name}"
+
+    except KeyError as exc:
+        return f"Missing tool argument: {exc.args[0]}"
+
+    except (ValueError, PermissionError) as exc:
+        return f"Tool error: {exc}"
