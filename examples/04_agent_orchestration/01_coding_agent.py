@@ -85,3 +85,29 @@ def resolve_workspace_path(workspace_root: Path, requested_path: str) -> Path:
     if is_protected_path(relative_path):
         raise PermissionError(f"Access denied to protected path: {requested_path}")
     return candidate
+
+
+def list_files(workspace_root: Path, path: str = ".") -> str:
+    """List allowed files and directories at a path inside the workspace."""
+
+    directory = resolve_workspace_path(workspace_root, path)
+
+    if not directory.exists():
+        return f"Path not found: {path}"
+
+    if not directory.is_dir():
+        return f"Not a directory: {path}"
+
+    items = []
+
+    for item in sorted(directory.iterdir(), key=lambda item: item.name.lower()):
+        if is_protected_path(Path(item.name)):
+            continue
+
+        label = "[DIR]" if item.is_dir() else "[FILE]"
+        items.append(f"{label} {item.name}")
+
+    if not items:
+        return f"Empty directory: {path}"
+
+    return f"Contents of {path}:\n" + "\n".join(items)
