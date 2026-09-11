@@ -125,3 +125,48 @@ def read_file(workspace_root: Path, path: str) -> str:
         return f"Not a file: {path}"
 
     return file_path.read_text(encoding="utf-8")
+
+
+def request_edit_approval(path: str, old_text: str, new_text: str) -> bool:
+    """Ask the user whether a proposed file edit should be applied."""
+
+    print(f"\nProposed edit: {path}")
+    print("\n--- Old text ---")
+    print(old_text)
+    print("\n--- New text ---")
+    print(new_text)
+
+    response = input("\nApprove edit? [y/N]: ").strip().lower()
+
+    return response == "y"
+
+
+def edit_file(
+    workspace_root: Path,
+    path: str,
+    old_text: str,
+    new_text: str,
+) -> str:
+    """Replace exact text in an allowed file after human approval."""
+
+    file_path = resolve_workspace_path(workspace_root, path)
+
+    if not file_path.exists():
+        return f"File not found: {path}"
+
+    if not file_path.is_file():
+        return f"Not a file: {path}"
+
+    content = file_path.read_text(encoding="utf-8")
+
+    if old_text not in content:
+        return f"Text not found in file: {path}"
+
+    if not request_edit_approval(path, old_text, new_text):
+        return f"Edit rejected by user: {path}"
+
+    updated_content = content.replace(old_text, new_text, 1)
+
+    file_path.write_text(updated_content, encoding="utf-8")
+
+    return f"Successfully edited: {path}"
