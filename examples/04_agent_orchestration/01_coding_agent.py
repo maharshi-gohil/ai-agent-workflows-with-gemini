@@ -4,12 +4,11 @@ workspace boundaries, protected paths, and human-approved edits.
 """
 
 import argparse
-import json
 import os
 from pathlib import Path
 
-from google import genai
 from dotenv import load_dotenv
+from google import genai
 
 MODEL_NAME = "gemini-3.1-flash-lite"
 MAX_AGENT_STEPS = 10
@@ -74,7 +73,7 @@ def is_protected_path(path: Path) -> bool:
 def resolve_workspace_path(workspace_root: Path, requested_path: str) -> Path:
     """Resolve a requested path and enforce workspace and protected-path rules."""
 
-    workspace_root = Path(__file__).resolve().parents[2]
+    workspace_root = workspace_root.resolve()
     candidate = (workspace_root / requested_path).resolve()
 
     try:
@@ -124,7 +123,12 @@ def read_file(workspace_root: Path, path: str) -> str:
     if not file_path.is_file():
         return f"Not a file: {path}"
 
-    return file_path.read_text(encoding="utf-8")
+    content = file_path.read_text(encoding="utf-8")
+
+    if not content:
+        return f"File is empty: {path}"
+
+    return content
 
 
 def request_edit_approval(path: str, old_text: str, new_text: str) -> bool:
@@ -269,3 +273,98 @@ def execute_tool(
 
     except (ValueError, PermissionError) as exc:
         return f"Tool error: {exc}"
+
+
+def run_agent_turn(
+    workspace_root: Path,
+    user_input: str,
+    previous_interaction_id: str | None = None,
+) -> tuple[str, str]:
+    """Run one user turn through the coding agent."""
+
+    rejected_edits: set[tuple[str, str, str]] = set()
+
+    interaction = client.interactions.create(
+        model=MODEL_NAME,
+        system_instruction=SYSTEM_INSTRUCTION,
+        input=user_input,
+        tools=TOOLS,
+        previous_interaction_id=previous_interaction_id,
+    )
+
+    for _ in range(MAX_AGENT_STEPS):
+        function_calls = [
+            step for step in interaction.steps if step.type == "function_call"
+        ]
+
+        if not function_calls:
+            return interaction.output_text, interaction.id
+
+        function_results = []
+
+        for function_call in function_calls:
+            arguments = function_call.arguments
+
+            if function_call.name == "edit_file" and all(
+                key in arguments for key in ("path", "old_text", "new_text")
+            ):
+                edit_signature = (
+                    arguments["path"],
+                    arguments["old_text"],
+                    arguments["new_text"],
+                )
+
+                if edit_signature in rejected_edits:
+                    result = (
+                        "This exact edit was already rejected by the user "
+                        "during this turn."
+                    )
+                else:
+                    result = execute_tool(
+                        workspace_root,
+                        function_call.name,
+                        arguments,
+                    )
+
+                    if result.startswith("Edit rejected by user:"):
+                        rejected_edits.add(edit_signature)
+
+            else:
+                result = execute_tool(
+                    workspace_root,
+                    function_call.name,
+                    arguments,
+                )
+
+            function_results.append(
+                {
+                    "type": "function_result",
+                    "name": function_call.name,
+                    "call_id": function_call.id,
+                    "result": [
+                        {
+                            "type": "text",
+                            "text": result,
+                        }
+                    ],
+                }
+            )
+
+        interaction = client.interactions.create(
+            model=MODEL_NAME,
+            system_instruction=SYSTEM_INSTRUCTION,
+            input=function_results,
+            tools=TOOLS,
+            previous_interaction_id=interaction.id,
+        )
+
+    final_function_calls = [
+        step for step in interaction.steps if step.type == "function_call"
+    ]
+
+    if not final_function_calls:
+        return interaction.output_text, interaction.id
+    return (
+        f"Agent stopped after reaching the {MAX_AGENT_STEPS}-step limit.",
+        interaction.id,
+    )
