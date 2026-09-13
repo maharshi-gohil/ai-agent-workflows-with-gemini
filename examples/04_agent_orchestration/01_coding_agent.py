@@ -368,3 +368,53 @@ def run_agent_turn(
         f"Agent stopped after reaching the {MAX_AGENT_STEPS}-step limit.",
         interaction.id,
     )
+
+
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments for the coding agent."""
+
+    parser = argparse.ArgumentParser(
+        description="Run the coding agent against a selected workspace."
+    )
+
+    parser.add_argument(
+        "workspace",
+        help="Path to the workspace the coding agent may access.",
+    )
+
+    return parser.parse_args()
+
+
+def main() -> None:
+    """Run the coding agent CLI."""
+
+    args = parse_args()
+    workspace_root = Path(args.workspace).resolve()
+
+    if not workspace_root.is_dir():
+        raise ValueError(f"Workspace must be an existing directory: {workspace_root}")
+
+    print(f"Workspace: {workspace_root}")
+
+    previous_interaction_id: str | None = None
+
+    while True:
+        user_input = input("\nUser: ").strip()
+
+        if user_input.lower() in {"quit", "exit"}:
+            break
+
+        if not user_input:
+            continue
+
+        response, previous_interaction_id = run_agent_turn(
+            workspace_root=workspace_root,
+            user_input=user_input,
+            previous_interaction_id=previous_interaction_id,
+        )
+
+        print(f"\nAgent: {response}")
+
+
+if __name__ == "__main__":
+    main()
