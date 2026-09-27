@@ -3,6 +3,7 @@ from pprint import pprint
 
 from document_knowledge_system.chunking import chunk_document
 from document_knowledge_system.document_io import load_document
+from document_knowledge_system.index_records import build_index_records
 
 document_path = Path("data/processed/docling_technical_report.json")
 
@@ -23,3 +24,9 @@ metadata = first_chunk.meta.model_dump(mode="json")
 
 print("\n--- Chunk metadata ---")
 pprint(metadata)
+
+records = build_index_records(chunks)
+
+print(f"\nNumber of records: {len(records)}")
+print("\n--- First index record ---")
+pprint(records[0])
