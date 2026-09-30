@@ -5,6 +5,8 @@ import pytest
 from document_knowledge_system.embeddings import (
     EMBEDDING_DIM,
     MODEL_NAME,
+    build_embedding_input,
+    embed_records,
     embed_text,
 )
 
@@ -76,3 +78,88 @@ def test_embed_text_rejects_invalid_vector(values):
         match=f"Expected a {EMBEDDING_DIM}-dimensional vector",
     ):
         embed_text(client, "Example text.")
+
+
+@pytest.mark.parametrize(
+    "metadata, expected_input",
+    [
+        (
+            {"title": "Embeddings"},
+            "title: Embeddings | text: Example text.",
+        ),
+        (
+            {"title": "  Embeddings  "},
+            "title: Embeddings | text: Example text.",
+        ),
+        ({"title": None}, "Example text."),
+        ({"title": ""}, "Example text."),
+        ({"title": "   \n\t"}, "Example text."),
+        ({}, "Example text."),
+    ],
+    ids=["title", "padded_title", "none", "empty", "whitespace", "missing"],
+)
+def test_build_embedding_input(metadata, expected_input):
+    record = {"text": "Example text.", "metadata": metadata}
+
+    assert build_embedding_input(record) == expected_input
+
+
+def test_embed_records_preserves_content_and_pairs_vectors():
+    records = [
+        {
+            "text": "First chunk.",
+            "metadata": {
+                "filename": "example.pdf",
+                "page_numbers": [1],
+                "title": "Introduction",
+            },
+        },
+        {
+            "text": "Second chunk.",
+            "metadata": {
+                "filename": "example.pdf",
+                "page_numbers": [2],
+                "title": None,
+            },
+        },
+    ]
+
+    expected_vectors = [
+        [0.1] * EMBEDDING_DIM,
+        [0.2] * EMBEDDING_DIM,
+    ]
+
+    embed_content = Mock(
+        side_effect=[
+            SimpleNamespace(embeddings=[SimpleNamespace(values=expected_vectors[0])]),
+            SimpleNamespace(embeddings=[SimpleNamespace(values=expected_vectors[1])]),
+        ]
+    )
+    client = SimpleNamespace(models=SimpleNamespace(embed_content=embed_content))
+
+    embedded_records = embed_records(client, records)
+
+    assert len(embedded_records) == 2
+
+    for original, embedded, vector in zip(records, embedded_records, expected_vectors):
+        assert embedded["text"] == original["text"]
+        assert embedded["metadata"] == original["metadata"]
+        assert embedded["embedding"] == vector
+        assert "embedding" not in original
+
+    assert embed_content.call_count == 2
+
+    sent_inputs = [call.kwargs["contents"] for call in embed_content.call_args_list]
+    assert sent_inputs == [
+        "title: Introduction | text: First chunk.",
+        "Second chunk.",
+    ]
+
+
+def test_embed_records_handles_empty_list():
+    embed_content = Mock()
+    client = SimpleNamespace(models=SimpleNamespace(embed_content=embed_content))
+
+    assert embed_records(client, []) == []
+
+    embed_content.assert_not_called()
