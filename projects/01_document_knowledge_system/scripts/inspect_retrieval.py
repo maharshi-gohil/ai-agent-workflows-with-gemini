@@ -2,10 +2,10 @@ import os
 from pathlib import Path
 
 import lancedb
+from document_knowledge_system.grounding import format_context
+from document_knowledge_system.retrieval import retrieve_chunks
 from dotenv import load_dotenv
 from google import genai
-
-from document_knowledge_system.retrieval import retrieve_chunks
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATABASE_PATH = PROJECT_ROOT / "data/lancedb"
@@ -45,6 +45,11 @@ def main():
         print(f"Pages: {metadata['page_numbers']}")
         print(f"Heading: {metadata['title']}")
         print(f"Text:\n{result['text']}")
+
+    context = format_context(results)
+
+    print("\n--- Formatted context ---")
+    print(context)
 
 
 if __name__ == "__main__":
