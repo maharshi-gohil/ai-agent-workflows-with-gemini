@@ -2,9 +2,7 @@ import os
 from pathlib import Path
 
 import lancedb
-from document_knowledge_system.generation import generate_answer
-from document_knowledge_system.grounding import format_context
-from document_knowledge_system.retrieval import retrieve_chunks
+from document_knowledge_system.qa import answer_question
 from dotenv import load_dotenv
 from google import genai
 
@@ -29,29 +27,40 @@ def main():
     database = lancedb.connect(str(DATABASE_PATH))
     table = database.open_table(TABLE_NAME)
 
+    print(f"Question: {QUESTION}")
+
     with genai.Client(api_key=api_key) as client:
-        results = retrieve_chunks(
+        result = answer_question(
             client,
             table,
             QUESTION,
             top_k=TOP_K,
         )
 
-        context = format_context(results)
+    print("\n--- Answer ---")
+    print(result["answer"])
 
-        print(f"Question: {QUESTION}")
-        print("\n--- Retrieved context ---")
-        print(context)
+    print("\n--- Retrieved sources ---")
 
-        print("\n--- Generating answer ---")
-        answer = generate_answer(
-            client,
-            QUESTION,
-            context,
+    for source_number, source in enumerate(result["sources"], start=1):
+        metadata = source.get("metadata") or {}
+
+        filename = metadata.get("filename") or "Not provided"
+        heading = metadata.get("title") or "Not provided"
+        page_numbers = metadata.get("page_numbers")
+
+        pages = (
+            ", ".join(str(page) for page in page_numbers)
+            if page_numbers
+            else "Not provided"
         )
 
-    print("\n--- Answer ---")
-    print(answer)
+        print(f"\n[{source_number}]")
+        print(f"Filename: {filename}")
+        print(f"Pages: {pages}")
+        print(f"Heading: {heading}")
+        print(f"Distance: {source['_distance']}")
+        print(f"Text:\n{source['text']}")
 
 
 if __name__ == "__main__":
