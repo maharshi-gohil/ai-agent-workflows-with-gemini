@@ -1,11 +1,13 @@
 import argparse
 import os
+import sys
 from pathlib import Path
 
 import lancedb
 from document_knowledge_system.qa import answer_question
 from dotenv import load_dotenv
 from google import genai
+from google.genai import errors
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATABASE_PATH = PROJECT_ROOT / "data/lancedb"
@@ -39,15 +41,25 @@ def main():
     database = lancedb.connect(str(DATABASE_PATH))
     table = database.open_table(TABLE_NAME)
 
-    print(f"Question: {question}")
+    try:
+        with genai.Client(api_key=api_key) as client:
+            result = answer_question(
+                client,
+                table,
+                question,
+                top_k=TOP_K,
+            )
+    except errors.ServerError as error:
+        if error.code != 503:
+            raise
 
-    with genai.Client(api_key=api_key) as client:
-        result = answer_question(
-            client,
-            table,
-            question,
-            top_k=TOP_K,
+        print(
+            "Gemini service is temporarily unavailable (503). Please try again later.",
+            file=sys.stderr,
         )
+        raise SystemExit(1) from None
+
+    print(f"Question: {question}")
 
     print("\n--- Answer ---")
     print(result["answer"])
@@ -57,20 +69,12 @@ def main():
     for source_number, source in enumerate(result["sources"], start=1):
         metadata = source.get("metadata") or {}
 
-        filename = metadata.get("filename") or "Not provided"
-        heading = metadata.get("title") or "Not provided"
-        page_numbers = metadata.get("page_numbers")
-
-        pages = (
-            ", ".join(str(page) for page in page_numbers)
-            if page_numbers
-            else "Not provided"
-        )
-
         print(f"\n[{source_number}]")
-        print(f"Filename: {filename}")
-        print(f"Pages: {pages}")
-        print(f"Heading: {heading}")
+        print(f"Filename: {metadata.get('filename')}")
+        print(f"Pages: {metadata.get('page_numbers')}")
+        print(f"Heading: {metadata.get('title')}")
+        print(f"Distance: {source['_distance']:.4f}")
+        print(f"Text:\n{source['text']}")
 
 
 if __name__ == "__main__":
