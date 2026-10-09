@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from document_knowledge_system.extraction import extract_document
 
 
