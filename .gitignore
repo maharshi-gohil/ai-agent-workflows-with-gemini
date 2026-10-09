@@ -25,3 +25,14 @@ wheels/
 # Operating-system files
 .DS_Store
 Thumbs.db
+ai-agent-workflows-with-gemini.code-workspace
+test.txt
+structure.py
+project_structure.txt
+
+# Generated knowledge indexes
+examples/05_knowledge_systems/data/index/*.json
+/projects/01_document_knowledge_system/data/index/embedded_records.json
+/projects/01_document_knowledge_system/data/processed/docling_technical_report.json
+/projects/01_document_knowledge_system/data/lancedb/
+/projects/01_document_knowledge_system/data/raw/docling_technical_report.pdf
