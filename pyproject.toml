@@ -6,5 +6,13 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "google-genai>=2.11.0",
+    "ipykernel>=7.3.0",
+    "mcp==2.3.0",
+    "pydantic>=2.13.4",
     "python-dotenv>=1.2.2",
+]
+
+[tool.uv.workspace]
+exclude = [
+    "projects/01_document_knowledge_system",
 ]
