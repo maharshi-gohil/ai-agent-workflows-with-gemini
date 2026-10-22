@@ -1,3 +1,5 @@
+import os
+
 from mcp.server import MCPServer
 
 server = MCPServer("HTTP Calculator")
@@ -13,7 +15,7 @@ if __name__ == "__main__":
     try:
         server.run(
             transport="streamable-http",
-            host="127.0.0.1",
+            host=os.getenv("MCP_HOST", "127.0.0.1"),
             port=8000,
         )
     except KeyboardInterrupt:
