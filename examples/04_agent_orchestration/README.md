@@ -1,5 +1,11 @@
 # Agent Orchestration
 
+I used Dave Ebbelaar’s [Single-File AI Agent Tutorial](https://github.com/daveebbelaar/single-file-ai-agent-tutorial/tree/master) as a reference for the agent loop and filesystem tools. This version uses Gemini.
+
+### Listing files
+
+`list_files(".")` returns the immediate children of the selected workspace, excluding protected paths. To inspect a nested folder, ask the agent to call `list_files` with its relative path, such as `examples/06_mcp` when running from the repository root. The agent can process up to ten rounds of tool calls per turn.
+
 This section demonstrates how an LLM can repeatedly interact with tools until a user task is complete.
 
 This example introduces an **agent loop**:
