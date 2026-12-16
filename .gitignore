@@ -36,3 +36,22 @@ examples/05_knowledge_systems/data/index/*.json
 /projects/01_document_knowledge_system/data/processed/docling_technical_report.json
 /projects/01_document_knowledge_system/data/lancedb/
 /projects/01_document_knowledge_system/data/raw/docling_technical_report.pdf
+# Environment variants and sensitive files
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+service_account*.json
+secrets/
+
+# Local learning materials and temporary exports
+/Python for AI plylist transcripts.txt
+/scripts.txt
+/source_files.txt
+/test1.txt
+/tests.txt
